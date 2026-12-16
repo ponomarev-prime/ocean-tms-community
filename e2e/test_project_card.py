@@ -51,6 +51,8 @@ def test_project_map_manual_journey(page, project, role_page):
     view.locator('.folder-picker label').filter(has_text='snapshots').get_by_role('checkbox').check()
     view.get_by_role('button', name='Сохранить компонент', exact=True).click()
     expect(view.get_by_role('status')).to_have_text('Компонент сохранён')
+    # Both saves show the same status. Wait for the new selection before the API read.
+    expect(view.locator('.component-title h2')).to_have_text('snapshots')
     model = api.call('GET', f'projects/{project.id}/card/')
     child = next(c for c in model['components'] if c['name'] == 'snapshots')
     assert child['parent'] == product['id'] and child['folders'] == [folder['id']]
