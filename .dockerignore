@@ -1,0 +1,9 @@
+**/node_modules
+**/.compiled
+**/__pycache__
+**/*.sqlite3
+.git
+.env
+.runtime
+audit/resolve.json
+backups

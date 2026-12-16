@@ -4,6 +4,8 @@ Ocean TMS помогает команде проверить, как испра�
 
 [Разобрать учебный пример](https://oceantms.ru/#demo) · [Посмотреть отчёт Flower](https://oceantms.ru/#report) · [Планы развития](https://oceantms.ru/#plans)
 
+В этом репозитории доступны [сервер Django](backend/tms), [интерфейс Angular](frontend/src), [плагин для pytest](packages/tms-pytest/tms_pytest/plugin.py) и [инструкция по запуску](#локальный-запуск).
+
 ## Как обнаружить повторный заказ
 
 Покупатель оформил заказ, но не получил ответ. Если он нажмёт кнопку ещё раз, магазин должен вернуть номер уже созданного заказа.
@@ -23,8 +25,47 @@ Ocean TMS помогает команде проверить, как испра�
 
 Систему уже использовали для тестовых прогонов. Разработка продолжается.
 
+## Локальный запуск
+
+Понадобятся Python 3, Docker и Docker Compose. Выполняйте команды в корне проекта. При первом запуске генератор создаст локальный `.env` со случайными ключами. Существующий файл он не заменяет.
+
+```sh
+python3 tools/init_env.py --local
+docker compose build backend frontend
+docker compose up -d
+docker compose exec backend python manage.py createsuperuser
+```
+
+Откройте [локальную страницу Ocean TMS](http://localhost:8097) и войдите под созданной учётной записью. Режим `--local` предназначен для локального HTTP. Для остановки выполните `docker compose down`. Сохраните ключ шифрования вместе с резервной копией базы в защищённом месте.
+
+Для импорта результатов из GitLab задайте разрешённый хост в `TMS_ALLOWED_GITLAB_HOSTS` и настройте подключение в интерфейсе. Внешний GitLab для локального запуска не требуется.
+
+## Проверка изменений
+
+Тестовая конфигурация использует отдельные PostgreSQL и Redis, синтетических пользователей и временное хранилище. Она не публикует сетевые порты. Процесс в контейнере с UID 1000 должен иметь право записывать отчёты в каталог `test-results`.
+
+```sh
+mkdir -p test-results
+docker compose -f compose.test.yaml build backend frontend e2e
+docker compose -f compose.test.yaml up -d db redis backend frontend
+docker compose -f compose.test.yaml run --rm tests python manage.py makemigrations --check --dry-run
+docker compose -f compose.test.yaml run --rm tests
+docker compose -f compose.test.yaml run --rm e2e-prepare
+docker compose -f compose.test.yaml run --rm --no-deps e2e
+docker compose -f compose.test.yaml down
+```
+
+Сборка интерфейса проверяет локализацию, структуру сценариев и восстановление черновиков. Результаты pytest и Playwright сохраняются в `test-results/pytest.xml` и `test-results/e2e.xml`. При прерывании проверки остановите тестовое окружение последней командой из блока.
+
+## Исходный код
+
+- [Сервер](backend/tms) использует Django REST Framework и PostgreSQL. Фоновые задачи выполняет Celery с Redis.
+- [Интерфейс](frontend/src) написан на Angular и TypeScript. Название продукта и тексты хранятся в [каталоге локализации](frontend/src/i18n).
+- [Серверные тесты](tests) используют pytest и pytest-django. [Браузерные сценарии](e2e) работают в Chromium через Playwright.
+- Идентификаторы Atlas в форматах обмена сохранены для совместимости с прежними пакетами результатов.
+
 ## Что разрабатываем
 
 В локальном прототипе ИИ-агент помогает подобрать граничные значения и найти пропуски в сценариях. Перед отправкой пользователь видит текст запроса и подтверждает его. В публичной демонстрации нет обращения к модели.
 
-В планах карта покрытия требований, подготовка автотестов с ревью и анализ причин падений. В этом репозитории пока представлено описание проекта.
+В планах карта покрытия требований, подготовка автотестов с ревью и анализ причин падений.

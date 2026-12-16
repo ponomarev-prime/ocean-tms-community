@@ -1,0 +1,62 @@
+<section class="product-passport-page" [attr.aria-label]="t('ui.2a3506021ece')">
+  <p role="alert" class="error" *ngIf="error">{{error}}</p><p role="status" class="notice" *ngIf="notice">{{notice}}</p>
+  <p *ngIf="loading">{{t('ui.c70e61e44e00')}}</p>
+  <ng-container *ngIf="data && !loading">
+    <header class="card-heading"><div><small>{{t('ui.8f7594449bd5',{p0:(data.project.key)})}}</small><h1>{{data.project.name}}</h1><p>{{t('ui.a573c766864b')}}</p></div><div class="actions"><button (click)="refresh()" [disabled]="busy">{{t('ui.d131559b93a1')}}</button><button class="primary-button" *ngIf="data.can_edit && !draft" (click)="edit()" [disabled]="busy||componentDraft">{{t('ui.df76f0b0259d')}}</button></div></header>
+    <form class="passport editor" *ngIf="draft" (ngSubmit)="saveProject()">
+      <label>{{t('ui.720a7014d17b')}}<input [attr.aria-label]="t('ui.720a7014d17b')" name="name" [(ngModel)]="draft.name" required maxlength="180"></label>
+      <label>{{t('ui.f12b308b5a17')}}<textarea [attr.aria-label]="t('ui.f12b308b5a17')" name="description" [(ngModel)]="draft.description" rows="4" maxlength="20000"></textarea></label>
+      <h2>{{t('ui.788f3599f6bc')}}</h2><div class="resource-editor" *ngFor="let r of resources;let i=index">
+        <select [attr.aria-label]="t('ui.23df1f98a6a5')+(i+1)" [name]="'kind'+i" [(ngModel)]="r.kind"><option *ngFor="let k of kinds|keyvalue" [value]="k.key">{{k.value}}</option></select>
+        <input [attr.aria-label]="t('ui.342f1520b534')+(i+1)" [name]="'title'+i" [placeholder]="t('ui.0918b4ba9268')" [(ngModel)]="r.title" required maxlength="180">
+        <input [attr.aria-label]="t('ui.ccba8b4a6b56')+(i+1)" [name]="'url'+i" [placeholder]="t('ui.e98a62ef23bb')" [(ngModel)]="r.url" required type="url" maxlength="1000">
+        <button type="button" [attr.aria-label]="t('ui.3fa9eaa379ed')+(i+1)" (click)="resources.splice(i,1)">×</button>
+      </div><button type="button" (click)="addResource()" [disabled]="resources.length>=100">{{t('ui.d1032e696bbf')}}</button>
+      <fieldset class="run-policy"><legend>{{t('ui.b1855116ee81')}}</legend>
+      <p>{{t('ui.f1b2290454e8')}}</p>
+      <label *ngFor="let c of data.components"><input type="checkbox" [attr.aria-label]="t('ui.df070b4d0dde')+c.name" [checked]="draft.run_policy.components.includes(c.id)" (change)="policyToggle('components',c.id,$any($event.target).checked)">{{c.name}}</label>
+      <p>{{t('ui.f3d47202770b')}}</p><label *ngFor="let f of passportFields|keyvalue"><input type="checkbox" [attr.aria-label]="t('ui.39df507e3a83')+f.value" [checked]="draft.run_policy.required_fields.includes(f.key)" (change)="policyToggle('required_fields',f.key,$any($event.target).checked)">{{f.value}}</label>
+      <p>{{t('ui.06efd111543b')}}</p>
+      <ng-container *ngFor="let c of data.components"><fieldset *ngIf="draft.run_policy.components.includes(c.id)"><legend>{{c.name}}</legend>
+        <label *ngFor="let field of ['ref','sha','digest']">{{passportFields[field]}}<input [attr.aria-label]="t('ui.9eb739b9ccc8')+passportFields[field]+' '+c.name" maxlength="4096" [value]="draft.run_policy.defaults[c.id]?.[field] || ''" (input)="setProjectVersion(c.id,field,$any($event.target).value)"></label>
+      </fieldset></ng-container>
+      </fieldset>
+      <div class="actions"><button class="primary-button" [disabled]="busy" type="submit">{{t('ui.a7e9307f97de')}}</button><button type="button" (click)="cancel()" [disabled]="busy">{{t('ui.8fbe9b75cbdf')}}</button><small>{{t('ui.0ce76582bdbb',{p0:(data.project.key)})}}</small></div>
+    </form>
+    <div class="passport" *ngIf="!draft"><p class="description">{{data.project.description || t('ui.d3022fc755ea')}}</p><p class="owners">{{t('ui.d2f5ad99ad12')}} <span *ngFor="let o of data.owners;let last=last">{{o.user__username}}{{last?'':', '}}</span><span *ngIf="!data.owners.length">{{t('ui.4de06251fb0f')}}</span> <button class="text-button" (click)="open('team')">{{t('ui.a887adc3e822')}}</button></p>
+      <p class="hint">{{t('ui.496d7bf1b1f7',{p0:(data.project.run_policy?.components?.length || 0)})}}</p>
+      <div class="resource-links"><a *ngFor="let r of data.project.resources" [href]="r.url" target="_blank" rel="noopener noreferrer"><small>{{kinds[r.kind]}}</small>{{r.title}} ↗</a></div>
+    </div>
+    <div class="map-heading"><div><h2>{{t('ui.ff72eccf100e')}}</h2><p>{{t('ui.45d9e6a2f609')}}</p></div><button *ngIf="data.can_edit_components" (click)="editComponent()" [disabled]="busy">{{t('ui.54fdc4741a02')}}</button></div>
+    <div class="map-layout">
+      <nav class="product-tree" [attr.aria-label]="t('ui.05ea7d82885a')"><input [attr.aria-label]="t('ui.e2df11269da5')" [placeholder]="t('ui.2a0087587cb4')" [(ngModel)]="search">
+        <div class="tree-row" *ngFor="let c of tree();trackBy:trackComponent" [style.padding-left.px]="8+c.depth*18" [class.selected]="c.id===selected" (click)="select(c.id)">
+          <button class="twisty" *ngIf="c.children" [attr.aria-label]="t('ui.0bd1dc14edfe')+c.name" [attr.aria-expanded]="!closed.has(c.id)" (click)="$event.stopPropagation();toggle(c.id)">{{closed.has(c.id)?'▸':'▾'}}</button><span class="twisty" *ngIf="!c.children"></span>
+          <button class="node" [attr.aria-current]="c.id===selected?'true':null" (click)="$event.stopPropagation();select(c.id)"><strong>{{c.name}}</strong><small>{{t('ui.2d4cc88b479a',{p0:(c.coverage.cases)})}}</small></button>
+        </div><p class="empty-note" *ngIf="!data.components.length">{{t('ui.1261467bd39e')}}</p><p class="empty-note" *ngIf="data.components.length&&!tree().length">{{t('ui.6bd686a24526')}}</p>
+      </nav>
+      <div class="component-detail">
+        <form class="editor" *ngIf="componentDraft as d" (ngSubmit)="saveComponent()">
+          <h2>{{d.id?t('ui.f37ba6281899'):t('ui.01b7202d0a05')}}</h2>
+          <label>{{t('ui.8dc00d48deed')}}<input [attr.aria-label]="t('ui.8dc00d48deed')" name="componentName" [(ngModel)]="d.name" required maxlength="180"></label>
+          <label>{{t('ui.757b4e4eafa9')}}<select [attr.aria-label]="t('ui.189671b15904')" name="parent" [(ngModel)]="d.parent"><option [ngValue]="null">{{t('ui.d90a3cbd7d0b')}}</option><ng-container *ngFor="let c of data.components"><option *ngIf="c.id!==d.id" [value]="c.id">{{c.name}}</option></ng-container></select></label>
+          <label>{{t('ui.1c1776725c22')}}<textarea [attr.aria-label]="t('ui.1c1776725c22')" name="componentDescription" [(ngModel)]="d.description" rows="3" maxlength="20000"></textarea></label>
+          <label>{{t('ui.f1d2620ab424')}}<input [attr.aria-label]="t('ui.f1d2620ab424')" name="repo" [(ngModel)]="d.repository_url" type="url" maxlength="200"></label>
+          <div class="two-fields"><label>{{t('ui.e901ef070c7d')}}<textarea [attr.aria-label]="t('ui.e901ef070c7d')" name="paths" [(ngModel)]="d.paths_text" [placeholder]="t('ui.1ec9c2975e91')" rows="3"></textarea></label><label>{{t('ui.e188b973aa74')}}<textarea [attr.aria-label]="t('ui.e188b973aa74')" name="services" [(ngModel)]="d.services_text" [placeholder]="t('ui.fbebb47c8746')" rows="3"></textarea></label></div>
+          <label>{{t('ui.d3fe82790b69')}}<input [attr.aria-label]="t('ui.d3fe82790b69')" name="evidence" [(ngModel)]="d.evidence_url" type="url" maxlength="1000"></label>
+          <fieldset><legend>{{t('ui.490f39b669ee')}}</legend><div class="folder-picker"><label *ngFor="let f of data.folders"><input type="checkbox" [checked]="d.folders.includes(f.id)" (change)="folderToggle(f.id,$any($event.target).checked)">{{folderPath(f.id)}} <small>{{f.source?'Git':t('ui.02d339ef14d5')}}{{f.local_override?t('ui.cceb880ec666'):''}}</small></label></div></fieldset>
+          <p class="hint">{{t('ui.b4663b16e811')}}</p>
+          <div class="actions"><button class="primary-button" type="submit" [disabled]="busy">{{t('ui.e3745e63dcbd')}}</button><button type="button" (click)="cancel()" [disabled]="busy">{{t('ui.8fbe9b75cbdf')}}</button></div>
+        </form>
+        <ng-container *ngIf="!componentDraft && current() as c"><div class="component-title"><h2>{{c.name}}</h2><button *ngIf="data.can_edit_components" (click)="editComponent(c)" [disabled]="busy">{{t('ui.406cd3c6a446')}}</button></div><p class="description">{{c.description||t('ui.c71a6eb2d6be')}}</p>
+          <dl><dt>{{t('ui.866ea09d58f8')}}</dt><dd><a *ngIf="c.repository_url;else missing" [href]="c.repository_url" target="_blank" rel="noopener noreferrer">{{c.repository_url}} ↗</a></dd><dt>{{t('ui.e901ef070c7d')}}</dt><dd>{{c.code_paths.join(', ')||t('ui.b031b5ad07ae')}}</dd><dt>{{t('ui.98652afe6ee7')}}</dt><dd>{{c.services.join(', ')||t('ui.b031b5ad07ae')}}</dd><dt>{{t('ui.0369683b41e6')}}</dt><dd><a *ngIf="c.evidence_url;else missing" [href]="c.evidence_url" target="_blank" rel="noopener noreferrer">{{t('ui.572835ad9f60')}}</a></dd></dl><ng-template #missing>{{t('ui.0d836c1579f1')}}</ng-template>
+          <div class="coverage" [attr.aria-label]="t('ui.d4fa38cb1024')"><span><strong>{{c.coverage.manual}}</strong> {{t('ui.b86e9cd7145a')}}</span><span><strong>{{c.coverage.auto}}</strong> {{t('ui.4af423e9b1a0')}}</span><span><strong>{{c.coverage.approved}}</strong> {{t('ui.37d1b9725c66')}}</span></div><p class="hint">{{data.coverage_note}}</p>
+          <h3>{{t('ui.7759575a9193')}}</h3><div class="linked-folder" *ngFor="let f of linkedFolders()"><div><strong>{{folderPath(f.id)}}</strong><small>{{f.source?t('ui.4f1f94a707db'):t('ui.88f9f666f2eb')}}{{f.local_override?t('ui.a28f339ac289'):''}}</small></div><button (click)="open('library',f.id)">{{t('ui.84c184ded2b1')}}</button><button (click)="open('analytics',f.id)">{{t('ui.a914207da67d')}}</button></div><p *ngIf="!linkedFolders().length" class="hint">{{t('ui.24c08e754e82')}}</p>
+        </ng-container><p class="empty-note" *ngIf="!current()&&!componentDraft">{{t('ui.a3d20a12be3b')}}</p>
+      </div>
+    </div>
+    <div class="map-heading"><div><h2>{{t('ui.5c4c870f73a9')}}</h2><p>{{t('ui.a04b299a95fe')}}</p></div><button (click)="open('automation')">{{t('ui.7556c1096a20')}}</button></div>
+    <div class="source-list"><article *ngFor="let s of data.sources"><header><strong>{{s.name}}</strong><span>{{states[s.state]||s.state}}</span></header><a [href]="s.repository_url" target="_blank" rel="noopener noreferrer">{{s.repository_url}} ↗</a><p>{{t('ui.7ab76a2eea0a')}} <code>{{s.branch}}</code> {{t('ui.3d23894584f1')}} <code>{{s.directory}}</code></p><p *ngIf="s.settings_changed" class="hint">{{t('ui.780396e62088')}}</p><div class="accepted-revision"><small>{{t('ui.c6003e6cb993')}}</small><p>{{t('ui.7ab76a2eea0a')}} <strong>{{s.accepted_branch||t('ui.aec77968210f')}}</strong></p><ng-container *ngIf="s.accepted_commit;else noCommit"><a class="commit-link" [href]="s.commit_url" [title]="s.accepted_commit" target="_blank" rel="noopener noreferrer"><code>{{s.accepted_commit.slice(0,8)}}</code><span>{{s.commit_metadata.title||t('ui.21e8123f65e4')}}</span> ↗</a><p *ngIf="s.commit_metadata.author_name">{{t('ui.fd325cb29d67',{p0:(s.commit_metadata.author_name)})}}<span *ngIf="s.commit_metadata.authored_date"> · {{s.commit_metadata.authored_date|date:'dd.MM.yyyy HH:mm'}}</span></p><p *ngIf="s.commit_metadata.committed_date">{{t('ui.7b3de9e69268',{p0:(s.commit_metadata.committed_date|date:'dd.MM.yyyy HH:mm')})}}<span *ngIf="s.commit_metadata.committer_name"> · {{s.commit_metadata.committer_name}}</span></p><p class="hint" *ngIf="!s.commit_metadata.title">{{t('ui.4627b9f38e28')}}</p></ng-container><ng-template #noCommit><p>{{t('ui.90447ce92dbe')}}</p></ng-template></div><p>{{t('ui.ba7afcd424c4',{p0:(s.checked_at ? (s.checked_at|date:'dd.MM.yyyy HH:mm') : t('ui.03116278274f'))})}}<ng-container *ngIf="s.checked_commit"><br>{{s.checked_branch}} · <code [title]="s.checked_commit">{{s.checked_commit.slice(0,8)}}</code></ng-container></p><small>{{s.profile==='static'?t('ui.624896194ccf'):s.profile||t('ui.f4158b505ab2')}} · {{s.complete?t('ui.153ba261d43b'):t('ui.2144ff4da6d7')}}</small></article><p class="empty-note" *ngIf="!data.sources.length">{{t('ui.735819afcbc7')}}</p></div>
+    <footer><button (click)="open('suites')">{{t('ui.40e3af9fed84')}}</button><button (click)="open('runs')">{{t('ui.e1727f3b4b26')}}</button><button (click)="open('templates')">{{t('ui.977bee7df499')}}</button></footer>
+  </ng-container>
+</section>

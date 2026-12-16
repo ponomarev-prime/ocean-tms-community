@@ -1,0 +1,128 @@
+name: ocean-community
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+x-app: &app
+  logging: *logging
+  image: ocean-community-api:dev
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+  user: '1000:1000'
+  env_file: .env
+  environment:
+    POSTGRES_HOST: db
+    REDIS_URL: redis://redis:6379/0
+    MEDIA_ROOT: /data/media
+  volumes:
+    - evidence:/data/media
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  restart: unless-stopped
+  depends_on:
+    db: {condition: service_healthy}
+    redis: {condition: service_healthy}
+services:
+  db:
+    logging: *logging
+    image: postgres@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873
+    user: '70:70'
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-tms}
+      POSTGRES_USER: ${POSTGRES_USER:-tms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Create .env with tools/init_env.py}
+    volumes: [database:/var/lib/postgresql]
+    tmpfs: [/tmp, /var/run/postgresql]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  redis:
+    logging: *logging
+    image: redis@sha256:fcb721d337db5587c02c2c0da0f98d294bd9bb7f69542d330983763328fe97c5
+    user: '999:1000'
+    command: [redis-server, --appendonly, 'yes', --appendfsync, everysec]
+    volumes: [queue:/data]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  migrate:
+    <<: *app
+    environment:
+      POSTGRES_HOST: db
+      REDIS_URL: redis://redis:6379/0
+      MEDIA_ROOT: /data/media
+      TMS_SERVICE: migration
+    command: [python, manage.py, migrate, --noinput]
+    restart: 'no'
+  backend:
+    <<: *app
+    environment:
+      POSTGRES_HOST: db
+      REDIS_URL: redis://redis:6379/0
+      MEDIA_ROOT: /data/media
+      TMS_SERVICE: web
+    command: [gunicorn, config.wsgi:application, --bind, '0.0.0.0:8000', --workers, '3', --threads, '2', --timeout, '120', --config, python:config.gunicorn]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+  worker:
+    <<: *app
+    environment:
+      POSTGRES_HOST: db
+      REDIS_URL: redis://redis:6379/0
+      MEDIA_ROOT: /data/media
+      TMS_SERVICE: worker
+    command: [celery, --quiet, -A, config, worker, --loglevel=INFO, --concurrency=2]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+  scheduler:
+    <<: *app
+    environment:
+      POSTGRES_HOST: db
+      REDIS_URL: redis://redis:6379/0
+      MEDIA_ROOT: /data/media
+      TMS_SERVICE: scheduler
+    command: [celery, --quiet, -A, config, beat, --loglevel=INFO, --schedule=/tmp/celerybeat-schedule]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+  frontend:
+    logging: *logging
+    image: ocean-community-ui:dev
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    user: '101:101'
+    ports: ['127.0.0.1:${TMS_PORT:-8097}:8080']
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    depends_on:
+      backend: {condition: service_healthy}
+volumes:
+  database:
+  evidence:
+  queue:

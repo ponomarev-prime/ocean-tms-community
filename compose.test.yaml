@@ -1,0 +1,125 @@
+name: ocean-community-tests
+x-test-environment: &test-environment
+  TMS_TESTING: '1'
+  TMS_PUBLIC_URL: http://frontend:8080
+  ALLOWED_HOSTS: frontend,backend,testserver,localhost,127.0.0.1
+  CSRF_TRUSTED_ORIGINS: http://frontend:8080
+  POSTGRES_DB: atlas_test
+  POSTGRES_USER: atlas_test
+  POSTGRES_PASSWORD: isolated-test-only
+  POSTGRES_HOST: db
+  DJANGO_SETTINGS_MODULE: config.settings
+  PYTHONPATH: /app:/packages/tms-pytest
+  PYTHONDONTWRITEBYTECODE: '1'
+  MEDIA_ROOT: /tmp/media
+services:
+  redis:
+    image: redis@sha256:fcb721d337db5587c02c2c0da0f98d294bd9bb7f69542d330983763328fe97c5
+    user: '999:1000'
+    command: [redis-server, --save, '', --appendonly, 'no']
+    tmpfs: [/data]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  db:
+    image: postgres@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873
+    user: '70:70'
+    environment:
+      POSTGRES_DB: atlas_test
+      POSTGRES_USER: atlas_test
+      POSTGRES_PASSWORD: isolated-test-only
+    tmpfs: [/var/lib/postgresql, /var/run/postgresql, /tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U atlas_test -d atlas_test']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  backend:
+    image: ocean-community-test-api:local
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    user: '1000:1000'
+    environment: *test-environment
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+  frontend:
+    image: ocean-community-test-ui:local
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    user: '101:101'
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on: [backend]
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:8080/build.json']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  tests:
+    image: ocean-community-test-api:local
+    user: '1000:1000'
+    environment:
+      <<: *test-environment
+      TMS_TEST_CACHE_URL: redis://redis:6379/3
+      TMS_TEST_FRONTEND: http://frontend:8080
+      PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1'
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - ./tests:/tests:ro
+      - ./tools:/tools:ro
+      - ./test-results:/results
+    command: [uv, run, --offline, --no-project, python, -m, pytest, -c, /tests/pytest.ini, /tests, /app/tms/tests.py, '--junitxml=/results/pytest.xml']
+    depends_on:
+      db: {condition: service_healthy}
+      frontend: {condition: service_healthy}
+
+  e2e-prepare:
+    image: ocean-community-test-api:local
+    user: '1000:1000'
+    environment: *test-environment
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command: [python, manage.py, prepare_e2e]
+    depends_on:
+      db: {condition: service_healthy}
+  e2e:
+    image: ocean-community-e2e:local
+    build:
+      context: .
+      dockerfile: e2e/Dockerfile
+    user: '1000:1000'
+    init: true
+    environment:
+      TMS_TESTING: '1'
+      TMS_E2E_BASE_URL: http://frontend:8080
+    read_only: true
+    tmpfs: [/tmp]
+    shm_size: 512mb
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - ./test-results:/results
+    depends_on:
+      frontend: {condition: service_healthy}
+      e2e-prepare: {condition: service_completed_successfully}

@@ -1,0 +1,49 @@
+{
+  "cutoff": "2026-10-11T19:27:51.737866+00:00",
+  "packages": [
+    {
+      "name": "uv",
+      "version": "0.13.0",
+      "uploaded": "2026-10-09T19:45:42.446810Z",
+      "sha256": "52c7da0fd9056d9551124777ec77de53f0df7017daf8f98a19e947b7837416ed",
+      "url": "https://files.pythonhosted.org/packages/c3/75/1901383808ba0d421f32060ba0e9884169b685a722e1af5d87fdd4225ba6/uv-0.13.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "requires_dist": [],
+      "project_urls": {
+        "Changelog": "https://github.com/astral-sh/uv/blob/main/CHANGELOG.md",
+        "Discord": "https://discord.gg/astral-sh",
+        "Documentation": "https://docs.astral.sh/uv",
+        "Homepage": "https://pypi.org/project/uv/",
+        "Releases": "https://github.com/astral-sh/uv/releases",
+        "Repository": "https://github.com/astral-sh/uv"
+      },
+      "vulnerabilities": [
+        {
+          "aliases": [],
+          "details": "By default, uv verifies TLS connections against a vendored copy of the `webpki-root-certs` bundle. Versions before 0.13.4 include the `emSign ECC Root CA - G3` root. Eight eMudhra intermediate CA certificates that chain to that root have compromised private keys, and the CA has revoked them.\n\nAn attacker with one of the compromised keys can issue certificates that uv accepts for any hostname, and can be used to issue certificates to enable MITM attacks.\n\nuv 0.13.4 removes the root from its vendored bundle, following `webpki-root-certs` 1.0.10. Upgrade to 0.13.4 or later.",
+          "fixed_in": [
+            "0.13.4"
+          ],
+          "id": "GHSA-hq85-5cpj-mr62",
+          "link": "https://osv.dev/vulnerability/GHSA-hq85-5cpj-mr62",
+          "source": "osv",
+          "summary": null,
+          "withdrawn": null
+        },
+        {
+          "aliases": [
+            "GHSA-hq85-5cpj-mr62"
+          ],
+          "details": "By default, uv verifies TLS connections against a vendored copy of the `webpki-root-certs` bundle. Versions before 0.13.4 include the `emSign ECC Root CA - G3` root. Eight eMudhra intermediate CA certificates that chain to that root have compromised private keys, and the CA has revoked them.\n\nAn attacker with one of the compromised keys can issue certificates that uv accepts for any hostname, and can be used to issue certificates to enable MITM attacks.\n\nuv 0.13.4 removes the root from its vendored bundle, following `webpki-root-certs` 1.0.10. Upgrade to 0.13.4 or later.",
+          "fixed_in": [
+            "0.13.4"
+          ],
+          "id": "PYSEC-2026-4321",
+          "link": "https://osv.dev/vulnerability/PYSEC-2026-4321",
+          "source": "osv",
+          "summary": null,
+          "withdrawn": null
+        }
+      ]
+    }
+  ]
+}

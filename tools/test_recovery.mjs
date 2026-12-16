@@ -1,0 +1,24 @@
+import fs from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import vm from 'node:vm';
+const require=createRequire(new URL('../frontend/package.json',import.meta.url));
+const {transform}=require('esbuild');
+const {code}=await transform(await fs.readFile(new URL('../frontend/src/recovery.ts',import.meta.url),'utf8'),{loader:'ts',format:'cjs'});
+const module={exports:{}};vm.runInNewContext(code,{module,exports:module.exports});
+const {RecoveryStore}=module.exports;
+class MemoryStorage {data=new Map();get length(){return this.data.size;}key(i){return [...this.data.keys()][i]??null;}getItem(k){return this.data.get(k)??null;}setItem(k,v){this.data.set(k,v);}removeItem(k){this.data.delete(k);}}
+const storage=new MemoryStorage();
+const alice=new RecoveryStore(storage,'alice'),otherTab=new RecoveryStore(storage,'alice'),bob=new RecoveryStore(storage,'bob');
+const entry={id:'case:1',project:'p1',kind:'case',title:'Draft',data:{draft:{title:'Draft',payload:{steps:[{id:'a',action:'Nested',parent_id:'root'}]}},baseline:'{}'}};
+alice.put(entry);otherTab.put({...entry,id:'case:2',title:'Other tab'});alice.put({...entry,title:'Changed'});
+assert.equal(new RecoveryStore(storage,'alice').entries().length,2);
+assert.equal(otherTab.get('case:1').title,'Changed');
+assert.equal(bob.entries().length,0);assert.equal(bob.get('case:1'),null);
+bob.put(entry);alice.remove('case:1');assert.equal(bob.get('case:1').title,'Draft');assert.equal(alice.get('case:2').title,'Other tab');
+const buffer={id:'execution:1',project:'p1',kind:'execution',title:'Run',data:{revision:7,pending:{a:{status:'FAILED',actual:'Evidence'}},decisions:{a:'FAILED'}}};
+alice.put(buffer);const restored=new RecoveryStore(storage,'alice').get('execution:1');assert.equal(restored.data.revision,7);assert.equal(restored.data.pending.a.actual,'Evidence');assert.equal(restored.data.decisions.a,'FAILED');
+const before=restored.updated;assert.equal(alice.put(buffer).updated,before);
+storage.setItem('atlas-recovery-v1:alice:bad','invalid JSON');assert.equal(alice.get('bad'),null);
+storage.setItem=()=>{throw new Error('QuotaExceededError');};assert.throws(()=>alice.put({...entry,id:'full'}),/QuotaExceededError/);
+console.log('Recovery checks passed: reload, user isolation, independent tabs/documents, execution revisions and decisions, corrupt entry, storage failure.');

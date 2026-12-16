@@ -1,0 +1,30 @@
+import fs from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {createRequire} from 'node:module';
+const require=createRequire(new URL('../frontend/package.json',import.meta.url));
+const esbuild=require('esbuild');
+const babel=require('@babel/core');
+const {default:linker}=await import(require.resolve('@angular/compiler-cli/linker/babel'));
+const root=new URL('../frontend/',import.meta.url).pathname;
+await fs.mkdir(root+'dist',{recursive:true});
+await esbuild.build({entryPoints:[root+'.compiled/main.js'],bundle:true,format:'esm',outfile:root+'dist/main.js',minify:true,target:'es2022',define:{ngDevMode:'false'},plugins:[{name:'angular-linker',setup(build){build.onLoad({filter:/\.m?js$/},async args=>{if(!args.path.includes('node_modules'))return;const input=await fs.readFile(args.path,'utf8');if(!input.includes('ɵɵngDeclare'))return;const result=await babel.transformAsync(input,{filename:args.path,plugins:[linker],configFile:false,babelrc:false});return {contents:result.code,loader:'js'};});}}]});
+await fs.writeFile(root+'dist/styles.css',(await fs.readFile(root+'src/styles.css','utf8'))+'\n'+(await fs.readFile(root+'src/explorer.css','utf8'))+'\n'+(await fs.readFile(root+'src/document.css','utf8'))+'\n'+(await fs.readFile(root+'src/interaction.css','utf8'))+'\n'+(await fs.readFile(root+'src/modern.css','utf8')));
+await fs.copyFile(root+'node_modules/@angular/material/prebuilt-themes/azure-blue.css',root+'dist/material.css');
+let html=await fs.readFile(root+'src/index.html','utf8');
+const brand=JSON.parse(await fs.readFile(root+'src/i18n/brand.json','utf8'));
+const escapeHtml=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+html=html.replace('__PRODUCT_NAME__',escapeHtml(brand.name+' '+brand.suffix));
+const assets={};
+for(const name of ['main.js','styles.css','material.css']){
+  const digest=createHash('sha256').update(await fs.readFile(root+'dist/'+name)).digest('hex').slice(0,16);
+  const dot=name.lastIndexOf('.');
+  const filename=name.slice(0,dot)+'.'+digest+name.slice(dot);
+  await fs.copyFile(root+'dist/'+name,root+'dist/'+filename);
+  assets[name]=filename;
+  html=html.replaceAll('/'+name+'"','/'+filename+'"');
+}
+const build={id:createHash('sha256').update(JSON.stringify(assets)).digest('hex').slice(0,12),built_at:new Date().toISOString(),assets};
+html=html.replace('</head>','<meta name="tms-build" content="'+build.id+'"></head>');
+await fs.writeFile(root+'dist/build.json',JSON.stringify(build));
+await fs.writeFile(root+'dist/index.html',html);
+console.log('Angular AOT application built: '+build.id);

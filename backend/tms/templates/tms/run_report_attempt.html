@@ -1,0 +1,9 @@
+{% load ocean_i18n %}
+{% load ocean_i18n %}
+<details class="attempt"{% if ex.status == 'FAILED' or ex.status == 'ERROR' or ex.status == 'BLOCKED' %} open{% endif %}><summary><small>{{ snap.key }}</small><strong>{{ title }}</strong><span class="badge s-{{ ex.status }}">{{ status }}</span></summary>
+<p>{% msg 'server.c75e8cc55a5a' %} {{ ex.attempt }}{% if snap.version %} {% msg 'server.19bc4e4c4780' %} {{ snap.version }}{% endif %}{% if ex.duration %} · {{ ex.duration|floatformat:3 }} {% msg 'server.a1f5d39a12e8' %}{% endif %}{% if ex.assignee %} · {{ ex.assignee.username }}{% endif %}</p>
+{% if snap.description %}<p class="note">{{ snap.description }}</p>{% endif %}
+{% if ex.automation_id %}<small>{% msg 'server.41cf8640356a' %} <code>{{ ex.automation_id }}</code></small>{% endif %}
+{% for s in steps %}<div class="step"><small>{{ s.number }} · {{ s.kind }} · {{ s.status }}</small><div>{{ s.action }}</div>{% if s.expected %}<p>{% msg 'server.3aff94d17041' %} {{ s.expected }}</p>{% endif %}{% if s.actual %}<p class="note">{% msg 'server.68f7c9ea6a62' %} {{ s.actual }}</p>{% endif %}{% if s.error %}<p class="note">{{ s.error }}</p>{% endif %}{% if s.environment %}<small>{% msg 'server.28b7caeea8e6' %} {{ s.environment }}</small>{% endif %}</div>{% empty %}<p class="muted">{% msg 'server.f0b218e5e5cc' %}</p>{% endfor %}
+{% if failure %}<p class="note">{{ failure }}</p>{% endif %}{% if phases %}<details><summary>{% msg 'server.d5f5beb4ae8d' %}</summary>{% for p in phases %}<p>{{ p.phase }} · {{ p.outcome }}{% if p.duration %} · {{ p.duration|floatformat:3 }} {% msg 'server.a1f5d39a12e8' %}{% endif %}</p>{% if p.error %}<p class="note">{{ p.error }}</p>{% endif %}{% endfor %}</details>{% endif %}
+{% for name,href in evidence %}<p><a href="{{ href }}">{{ name }}</a></p>{% endfor %}<p><a href="{{ url }}">{% msg 'server.6541c61d6ed0' %}</a></p></details>

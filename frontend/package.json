@@ -1,0 +1,26 @@
+{
+  "name": "tms-ui",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "ngc -p tsconfig.json && node ../tools/build_ui.mjs"
+  },
+  "dependencies": {
+    "@angular/common": "21.2.25",
+    "@angular/compiler": "21.2.25",
+    "@angular/core": "21.2.25",
+    "@angular/forms": "21.2.25",
+    "@angular/platform-browser": "21.2.25",
+    "@angular/router": "21.2.25",
+    "@angular/material": "21.2.14",
+    "@angular/cdk": "21.2.14",
+    "rxjs": "7.8.2",
+    "tslib": "2.8.1"
+  },
+  "devDependencies": {
+    "@angular/compiler-cli": "21.2.25",
+    "typescript": "5.9.3",
+    "@babel/core": "7.29.7",
+    "esbuild": "0.28.2"
+  }
+}
