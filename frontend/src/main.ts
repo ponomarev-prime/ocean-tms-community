@@ -1,3 +1,4 @@
+import {Assistant} from './assistant';
 import {t,brand,initializePresentation} from './i18n/messages';
 import {Component,ChangeDetectorRef,inject,HostListener,TemplateRef,ViewChild} from '@angular/core';
 import {bootstrapApplication} from '@angular/platform-browser';
@@ -21,7 +22,7 @@ import {RecoveryStore,RecoveryEntry} from './recovery';
 import {subtree,numberOf,relocate,moveSibling,changeDepth} from './scenario';
 
 type Row=Record<string,any>;
-@Component({selector:'tms-root',standalone:true,imports:[CommonModule,FormsModule,MatButtonModule,MatInputModule,MatFormFieldModule,MatSelectModule,MatCheckboxModule,MatProgressBarModule,MatDialogModule,VersionHistory,ProjectCard],templateUrl:'./app.html'})
+@Component({selector:'tms-root',standalone:true,imports:[CommonModule,FormsModule,MatButtonModule,MatInputModule,MatFormFieldModule,MatSelectModule,MatCheckboxModule,MatProgressBarModule,MatDialogModule,VersionHistory,ProjectCard,Assistant],templateUrl:'./app.html'})
 class App {
   readonly t=t;readonly brand=brand;
   @ViewChild(ProjectCard) projectCard?:ProjectCard;
@@ -111,7 +112,7 @@ class App {
     const wasRestoring=this.restoringWorkspace;this.restoringWorkspace=true;
     try{
       if(this.project!==p.get('project'))this.resetExplorer();this.project=p.get('project')!;
-      this.dashboardScope=p.get('scope')==='all'?'all':'project';this.view=['library','runs','dashboard','projects','suites','analytics','integrations','team','profile','templates','automation','campaigns','components','project-card'].includes(p.get('view')||'')?p.get('view')!:'dashboard';
+      this.dashboardScope=p.get('scope')==='all'?'all':'project';this.view=['library','runs','dashboard','projects','suites','analytics','integrations','team','profile','templates','automation','campaigns','components','project-card','assistant'].includes(p.get('view')||'')?p.get('view')!:'dashboard';
       if(this.view==='library'){
         this.libraryMode=['all','tasks','components'].includes(p.get('mode')||'')?p.get('mode')!:'components';
         this.pageSize=[25,50,100].includes(Number(p.get('size')))?Number(p.get('size')):50;

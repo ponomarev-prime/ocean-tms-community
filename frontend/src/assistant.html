@@ -1,0 +1,82 @@
+<section class="workspace">
+  <header><div><span class="eyebrow">{{t('assistant.stage')}}</span>
+    <h1>{{t('assistant.title')}}</h1></div>
+    <div class="examples" *ngIf="mode==='cases'">
+      <select [attr.aria-label]="t('assistant.choose')" [(ngModel)]="example" [disabled]="busy || !!(source || draft || comments)">
+        <option value="todo">{{t('assistant.todo')}}</option>
+        <option value="outline">{{t('assistant.outline')}}</option>
+      </select>
+      <button class="plain-button" [disabled]="busy || !!(source || draft || comments)" (click)="sample()">{{t('assistant.example')}}</button>
+    </div>
+  </header>
+  <div class="switch" role="group" [attr.aria-label]="t('assistant.title')">
+    <button class="plain-button" [attr.aria-pressed]="mode==='cases'" (click)="mode='cases'">{{t('assistant.cases')}}</button>
+    <button class="plain-button" [attr.aria-pressed]="mode==='chat'" (click)="mode='chat'">{{t('assistant.chat')}}</button>
+  </div>
+  <p>{{mode==='chat'?t('assistant.chatIntro'):t('assistant.intro')}}</p>
+  <p class="note" *ngIf="!busy && !routes.author && !routes.reviewer && !routes.chat">{{t('assistant.offline')}}</p>
+  <p role="status" *ngIf="busy">{{t('assistant.working')}}</p>
+  <p role="alert" class="error" *ngIf="error">{{error}}</p>
+  <article class="panel chat" *ngIf="mode==='chat'">
+    <header>
+      <h2>{{t('assistant.chat')}}</h2>
+      <button class="plain-button" *ngIf="turns.length" [disabled]="busy" (click)="clearChat()">{{t('assistant.clear')}}</button>
+    </header>
+    <p *ngIf="routes.chat as r; else disconnected">{{r.destination}} · {{r.model}} · {{r.effort}}</p>
+    <div role="log" class="transcript">
+      <div *ngFor="let turn of turns">
+        <strong>{{t('assistant.you')}}</strong><p>{{turn.question}}</p>
+        <strong>{{t('assistant.agent')}}</strong><p>{{turn.answer}}</p>
+      </div>
+    </div>
+    <label>{{t('assistant.question')}}
+      <textarea [(ngModel)]="question" [disabled]="busy" rows="4" maxlength="6000"></textarea>
+    </label>
+    <label class="include" *ngIf="turns.length">
+      <input type="checkbox" [(ngModel)]="includeLast" [disabled]="busy"> {{t('assistant.include')}}
+    </label>
+    <p *ngIf="chatText.length>6000" role="alert">{{t('assistant.long')}}</p>
+    <button class="primary-button" [disabled]="busy || !routes.chat || !question.trim() || chatText.length>6000" (click)="prepare('chat')">{{t('assistant.ask')}}</button>
+  </article>
+  <ng-container *ngIf="mode==='cases'">
+  <div class="links">
+    <a [href]="example==='todo' ? 'https://github.com/tastejs/todomvc/blob/ff43b02e59dfa604386bb382034b2cd07c2bcd8a/app-spec.md#L80-L122' : 'https://github.com/outline/outline/issues/9300'" target="_blank" rel="noopener noreferrer">{{t('assistant.origin')}}</a>
+    <span *ngIf="source || draft">{{t('assistant.hint')}}</span>
+  </div>
+  <div class="columns">
+    <article class="panel">
+      <h2>{{t('assistant.author')}}</h2>
+      <p *ngIf="routes.author as r; else disconnected">{{r.destination}} · {{r.model}} · {{r.effort}}</p>
+      <label>{{t('assistant.requirement')}}
+        <textarea [(ngModel)]="source" [disabled]="busy" maxlength="6000" rows="9" [placeholder]="t('assistant.input')"></textarea>
+      </label>
+      <button class="primary-button" [disabled]="busy || !routes.author || !source.trim()" (click)="prepare('author')">{{t('assistant.create')}}</button>
+    </article>
+    <article class="panel">
+      <h2>{{t('assistant.reviewer')}}</h2>
+      <p *ngIf="routes.reviewer as r; else disconnected">{{r.destination}} · {{r.model}} · {{r.effort}}</p>
+      <label>{{t('assistant.case')}}
+        <textarea [(ngModel)]="draft" (ngModelChange)="comments=''" [disabled]="busy" maxlength="6000" rows="9" [placeholder]="t('assistant.paste')"></textarea>
+      </label>
+      <button class="primary-button" [disabled]="busy || !routes.reviewer || !draft.trim()" (click)="prepare('reviewer')">{{t('assistant.review')}}</button>
+    </article>
+  </div>
+  <article class="panel" *ngIf="comments" aria-live="polite">
+    <h2>{{t('assistant.notes')}}</h2><div class="review">{{comments}}</div>
+  </article>
+  </ng-container>
+  <ng-template #disconnected><p>{{t('assistant.unavailable')}}</p></ng-template>
+  <dialog #approval aria-labelledby="approve-label" (cancel)="cancel()">
+    <ng-container *ngIf="preview as p">
+      <h2 id="approve-label">{{t('assistant.preview')}}</h2>
+      <strong>{{p.destination}} · {{p.model}} · {{p.effort}}</strong>
+      <p>{{t('assistant.warning')}}</p>
+      <p *ngIf="p.role==='author' && draft">{{t('assistant.replace')}}</p>
+      <pre>{{p.payload}}</pre>
+      <footer>
+        <button class="plain-button" autofocus (click)="cancel()">{{t('assistant.cancel')}}</button>
+        <button class="primary-button" [disabled]="busy" (click)="send()">{{t('assistant.send')}}</button>
+      </footer>
+    </ng-container>
+  </dialog>
+</section>

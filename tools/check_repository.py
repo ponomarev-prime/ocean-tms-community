@@ -20,7 +20,7 @@ env = root / '.env'
 if env.exists():
     for line in env.read_text().splitlines():
         key, separator, value = line.partition('=')
-        if separator and any(part in key.upper() for part in ('PASSWORD', 'SECRET', 'TOKEN', 'ENCRYPTION_KEY')) and len(value) >= 12:
+        if separator and any(part in key.upper() for part in ('PASSWORD', 'SECRET', 'TOKEN', 'ENCRYPTION_KEY', 'TMS_AI_KEY_', 'TMS_AI_ROLES')) and len(value) >= 12:
             env_values.append(value.encode())
 errors = []
 for name in filter(None, paths):

@@ -23,3 +23,6 @@ urlpatterns += [path('api/v1/catalog/',Catalog.as_view()),path('api/v1/dashboard
 
 from tms.sharing import ShareExport, ShareImport
 urlpatterns += [path("api/v1/sharing/export/",ShareExport.as_view()),path("api/v1/sharing/import/",ShareImport.as_view())]
+
+from tms.assistant import Assistant
+urlpatterns.append(path('api/v1/projects/<uuid:project_id>/assistant/', Assistant.as_view()))
